@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<!--
+  EMI Calculator — index.html
+  ============================================================
+
+  PURPOSE
+    Entry point for the EMI Calculator web application.
+    Provides a single-page form that lets users input loan
+    details (principal, interest rate, tenure) and instantly
+    calculates the monthly EMI, total interest, and total
+    amount payable. Includes a professional Excel report
+    generator for client-facing deliverables.
+
+  STRUCTURE
+    1. <head>     — Meta tags, Google Fonts (Inter), stylesheet
+    2. <main>     — Single centered card with form + results
+    3. <scripts>  — ExcelJS (CDN) + 3 app modules (defer)
+
+  MODULE ARCHITECTURE
+    emi-calculator.js  — Pure calculation logic (no DOM)
+    excel-generator.js — ExcelJS workbook builder
+    ui-controller.js   — DOM events, validation UI, ARIA sync
+
+  ACCESSIBILITY
+    - Skip-to-content link for keyboard users
+    - Semantic HTML5 elements (<main>, <form>, <label>, etc.)
+    - All inputs have associated <label> elements
+    - Error messages linked via aria-errormessage
+    - Results region uses aria-live="polite" for announcements
+    - Visible focus states defined in CSS
+    - Keyboard: Enter key submits the form natively
+
+  ============================================================
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- SEO -->
+  <title>EMI Calculator — Calculate Your Monthly Loan Payments</title>
+  <meta
+    name="description"
+    content="Free online EMI calculator. Instantly compute monthly loan payments, total interest, and total payable amount for any loan using the standard amortization formula. Export professional Excel reports."
+  />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- Accessibility: skip link -->
+  <a href="#emi-form" class="skip-link">Skip to calculator</a>
+
+  <main>
+    <div class="card" role="region" aria-label="EMI Calculator">
+
+      <!-- Header -->
+      <header class="card__header">
+        <h1 class="card__title">EMI Calculator</h1>
+        <p class="card__subtitle">
+          Calculate your monthly loan payments instantly.
+        </p>
+      </header>
+
+      <!-- Form -->
+      <form id="emi-form" novalidate>
+
+        <!-- Principal Amount -->
+        <div class="form-group">
+          <label class="form-label" for="principal">
+            Loan Amount
+            <span class="form-label__required" aria-hidden="true">*</span>
+          </label>
+          <div class="input-wrapper">
+            <span class="input-prefix" aria-hidden="true">₹</span>
+            <input
+              type="number"
+              id="principal"
+              name="principal"
+              class="form-input form-input--has-prefix"
+              placeholder="52,65,000"
+              inputmode="numeric"
+              required
+              min="1"
+              step="any"
+              autocomplete="off"
+              aria-required="true"
+              aria-describedby="principal-error"
+              aria-errormessage="principal-error"
+            />
+          </div>
+          <div id="principal-error" class="error-msg" role="alert">
+            Enter a valid loan amount greater than zero.
+          </div>
+        </div>
+
+        <!-- Interest Rate -->
+        <div class="form-group">
+          <label class="form-label" for="rate">
+            Annual Interest Rate
+            <span class="form-label__required" aria-hidden="true">*</span>
+          </label>
+          <div class="input-wrapper">
+            <input
+              type="number"
+              id="rate"
+              name="rate"
+              class="form-input form-input--has-suffix"
+              placeholder="10"
+              inputmode="decimal"
+              required
+              min="0"
+              step="any"
+              autocomplete="off"
+              aria-required="true"
+              aria-describedby="rate-error"
+              aria-errormessage="rate-error"
+            />
+            <span class="input-suffix" aria-hidden="true">% p.a.</span>
+          </div>
+          <div id="rate-error" class="error-msg" role="alert">
+            Enter a valid interest rate (0 or above).
+          </div>
+        </div>
+
+        <!-- Tenure -->
+        <div class="form-group">
+          <label class="form-label" for="tenure">
+            Loan Tenure
+            <span class="form-label__required" aria-hidden="true">*</span>
+          </label>
+          <div class="input-wrapper">
+            <input
+              type="number"
+              id="tenure"
+              name="tenure"
+              class="form-input form-input--has-suffix"
+              placeholder="24"
+              inputmode="numeric"
+              required
+              min="1"
+              step="1"
+              autocomplete="off"
+              aria-required="true"
+              aria-describedby="tenure-error"
+              aria-errormessage="tenure-error"
+            />
+            <span class="input-suffix" aria-hidden="true">months</span>
+          </div>
+          <div id="tenure-error" class="error-msg" role="alert">
+            Enter a whole number of months (1 or more).
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" id="btn-calculate" class="btn-calculate">
+          Calculate EMI
+        </button>
+      </form>
+
+      <!-- Results -->
+      <section
+        id="results"
+        class="results"
+        aria-label="Calculation Results"
+        aria-live="polite"
+      >
+        <div class="result-item result-item--primary">
+          <span class="result-label">Monthly EMI</span>
+          <span class="result-value" id="emi-value">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Total Interest</span>
+          <span class="result-value" id="interest-value">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Total Payable</span>
+          <span class="result-value" id="total-value">—</span>
+        </div>
+      </section>
+
+      <!-- Excel Export Button -->
+      <button
+        type="button"
+        id="btn-excel"
+        class="btn-excel"
+        aria-label="Generate Excel Report"
+      >
+        <svg class="btn-excel__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M14 10v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5 7l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 2v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="btn-excel__text">Generate Excel Report</span>
+      </button>
+
+      <!-- Footer -->
+      <footer class="card__footer">
+        <p class="card__footer-text">
+          Uses the standard amortization formula.
+          Results are approximate.
+        </p>
+      </footer>
+
+    </div>
+  </main>
+
+  <!-- ExcelJS (CDN) — client-side spreadsheet generation -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+
+  <!-- Application Modules (order matters: calculator → generator → UI) -->
+  <script src="js/emi-calculator.js" defer></script>
+  <script src="js/excel-generator.js" defer></script>
+  <script src="js/ui-controller.js" defer></script>
+</body>
+</html>
